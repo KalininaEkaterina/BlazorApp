@@ -1,0 +1,227 @@
+@using BlazorApp.Shared.Models
+
+<div class="blackjack-table">
+    @if (GameState == null)
+    {
+        <div class="loading">Waiting for game...</div>
+    }
+    else
+    {
+        <div class="dealer-section">
+            <h3>Dealer @(GameState.Dealer.RevealHoleCard ? $"({GameState.Dealer.HandValue})" : "")</h3>
+            <div class="hand">
+                @foreach (var card in GameState.Dealer.Hand)
+                {
+                    <div class="card @(card.IsRed ? "red" : "black")">
+                        @card.Display
+                    </div>
+                }
+                @if (!GameState.Dealer.RevealHoleCard && GameState.Dealer.Hand.Count > 0)
+                {
+                    <div class="card hidden">?</div>
+                }
+            </div>
+            @if (GameState.Dealer.HasBusted)
+            {
+                <div class="bust">BUSTED!</div>
+            }
+        </div>
+
+        <div class="players-section">
+            @foreach (var player in GameState.Players)
+            {
+                var isCurrentPlayer = player.PlayerId == GameState.CurrentPlayerId;
+                var isMe = player.PlayerId == ConnectionId;
+                
+                <div class="player @(isCurrentPlayer ? "active" : "") @(isMe ? "me" : "")">
+                    <h4>
+                        @player.PlayerName @(isMe ? "(You)" : "")
+                        <span class="hand-value">(@player.HandValue)</span>
+                    </h4>
+                    <div class="hand">
+                        @foreach (var card in player.Hand)
+                        {
+                            <div class="card @(card.IsRed ? "red" : "black")">
+                                @card.Display
+                            </div>
+                        }
+                    </div>
+                    @if (player.HasBusted)
+                    {
+                        <div class="bust">BUSTED!</div>
+                    }
+                    @if (player.Result != PlayerResult.None)
+                    {
+                        <div class="result @player.Result.ToString().ToLower()">
+                            @GetResultText(player.Result)
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(GameState.WinnerMessage))
+        {
+            <div class="winner-message">
+                @GameState.WinnerMessage
+            </div>
+        }
+    }
+</div>
+
+<style>
+    .blackjack-table {
+        background: linear-gradient(135deg, #1a472a 0%, #2d5a27 100%);
+        border-radius: 20px;
+        padding: 30px;
+        min-height: 400px;
+        color: white;
+        font-family: 'Segoe UI', sans-serif;
+        box-shadow: inset 0 0 50px rgba(0,0,0,0.3);
+    }
+
+    .loading {
+        text-align: center;
+        padding: 50px;
+        font-size: 1.5em;
+        color: #90EE90;
+    }
+
+    .dealer-section, .players-section {
+        margin-bottom: 30px;
+    }
+
+    .dealer-section h3, .player h4 {
+        margin: 0 0 15px 0;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    .hand {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .card {
+        width: 60px;
+        height: 90px;
+        background: white;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5em;
+        font-weight: bold;
+        box-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+        transition: transform 0.2s;
+    }
+
+    .card:hover {
+        transform: translateY(-5px);
+    }
+
+    .card.red {
+        color: #c41e3a;
+    }
+
+    .card.black {
+        color: #1a1a1a;
+    }
+
+    .card.hidden {
+        background: linear-gradient(135deg, #1e3a5f 0%, #2c5282 100%);
+        color: white;
+    }
+
+    .players-section {
+        display: flex;
+        gap: 30px;
+        flex-wrap: wrap;
+    }
+
+    .player {
+        background: rgba(0,0,0,0.2);
+        padding: 20px;
+        border-radius: 15px;
+        min-width: 200px;
+        transition: all 0.3s;
+    }
+
+    .player.active {
+        background: rgba(255,215,0,0.2);
+        border: 2px solid gold;
+        box-shadow: 0 0 20px rgba(255,215,0,0.3);
+    }
+
+    .player.me {
+        border: 2px solid #90EE90;
+    }
+
+    .player.me.active {
+        border: 2px solid gold;
+    }
+
+    .hand-value {
+        color: #90EE90;
+        font-size: 0.9em;
+    }
+
+    .bust {
+        color: #ff4444;
+        font-size: 1.5em;
+        font-weight: bold;
+        margin-top: 10px;
+        animation: pulse 0.5s ease-in-out;
+    }
+
+    .result {
+        margin-top: 10px;
+        padding: 8px 15px;
+        border-radius: 5px;
+        font-weight: bold;
+        text-align: center;
+    }
+
+    .result.win, .result.blackjack {
+        background: #28a745;
+    }
+
+    .result.lose {
+        background: #dc3545;
+    }
+
+    .result.push {
+        background: #6c757d;
+    }
+
+    .winner-message {
+        text-align: center;
+        font-size: 1.2em;
+        padding: 15px;
+        background: rgba(0,0,0,0.3);
+        border-radius: 10px;
+        margin-top: 20px;
+    }
+
+    @@keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.1); }
+    }
+</style>
+
+@code {
+    [Parameter]
+    public GameState? GameState { get; set; }
+
+    [Parameter]
+    public string? ConnectionId { get; set; }
+
+    private static string GetResultText(PlayerResult result) => result switch
+    {
+        PlayerResult.Win => "WIN!",
+        PlayerResult.Lose => "LOSE",
+        PlayerResult.Push => "PUSH",
+        PlayerResult.Blackjack => "BLACKJACK!",
+        _ => ""
+    };
+}
